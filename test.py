@@ -3,11 +3,6 @@ import numpy as np
 import onnxruntime as ort
 import time
 import os
-from flask import Flask, Response
-import threading
-
-app = Flask(__name__)
-global_frame = None  # 全局存画面，网页直接读取
 # ================= 配置 =================
 MODEL_PATH = '/home/zjq/桌面/serial_tools/orange_best.onnx'          # 你的 ONNX 模型路径
 INPUT_SIZE = 640                  # 模型输入边长
@@ -53,25 +48,6 @@ cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAM_WIDTH)
 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAM_HEIGHT)
 print("[OK] 摄像头已打开")
 
-
-# ================= Flask 网页服务函数（必须放在线程启动前） =================
-def gen_frames():
-    global global_frame
-    while True:
-        if global_frame is None:
-            continue
-        ret, buffer = cv2.imencode('.jpg', global_frame)
-        frame_bytes = buffer.tobytes()
-        yield (b'--frame\r\n'
-               b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
-
-@app.route('/')
-def video_feed():
-    return Response(gen_frames(), mimetype='multipart/x-mixed-replace; boundary=frame')
-
-def start_web():
-    print("✅ 网页画面地址：http://本机IP:5000（替换成本机实际IP）")
-    app.run(host="0.0.0.0", port=5000, debug=False, use_reloader=False)
 
 # ================= 辅助函数 =================
 def letterbox(image, new_shape=640, color=(114, 114, 114)):
@@ -222,11 +198,6 @@ print("    Q   → 发送 STOP")
 print("  自动模式下自动计算并打印 M 和 A 指令")
 print("  ESC 退出")
 
-# 后台开启网页服务，不阻塞主程序
-# ✅ 改成完整正确写法（必须赋值+start）
-web_thread = threading.Thread(target=start_web, daemon=True)
-web_thread.start()
-
 while True:
     ret, frame = cap.read()
     if not ret:
@@ -289,6 +260,7 @@ while True:
     cv2.putText(frame, mode_text, (10, 30),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
     
+    cv2.imshow("Vision Grab", frame)
 
     if key == 27:   # ESC
         break
